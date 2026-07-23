@@ -732,15 +732,22 @@ def find_windows_python() -> Path | None:
         candidates.extend(root.glob("Programs/Python/Python*/python.exe"))
         candidates.append(root / "Python" / "python.exe")
 
-    # WSL mounts of common install locations
+    # WSL mounts of common install locations (skip inaccessible profiles)
     users = Path("/mnt/c/Users")
-    if users.is_dir():
-        for user_dir in users.iterdir():
+    try:
+        user_dirs = list(users.iterdir()) if users.is_dir() else []
+    except OSError:
+        user_dirs = []
+    for user_dir in user_dirs:
+        try:
             if not user_dir.is_dir():
                 continue
             prog = user_dir / "AppData" / "Local" / "Programs" / "Python"
-            if prog.is_dir():
-                candidates.extend(sorted(prog.glob("Python*/python.exe"), reverse=True))
+            if not prog.is_dir():
+                continue
+            candidates.extend(sorted(prog.glob("Python*/python.exe"), reverse=True))
+        except OSError:
+            continue
 
     for path in (
         Path("/mnt/c/Windows/py.exe"),
@@ -754,8 +761,11 @@ def find_windows_python() -> Path | None:
         if key in seen:
             continue
         seen.add(key)
-        if p.is_file():
-            return p
+        try:
+            if p.is_file():
+                return p
+        except OSError:
+            continue
     return None
 
 
